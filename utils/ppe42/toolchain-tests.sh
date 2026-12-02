@@ -110,7 +110,7 @@ toolchain_test_shared_library() {
     sed "s/!\"PIC Level\", i32 2/!\"PIC Level\", i32 $level/" \
       llvm/test/CodeGen/PowerPC/ppe42-pic.ll | \
       "$BUILD_DIR/bin/llc" -mtriple=powerpc-unknown-elf -mcpu=ppe42 \
-        -mattr=+soft-float -relocation-model=pic -filetype=obj \
+        -mattr=-hard-float -relocation-model=pic -filetype=obj \
         -o "$DEPS_DIR/tests/shared-$level.o"
     "$BUILD_DIR/bin/ld.lld" -shared -z text \
       "$DEPS_DIR/tests/shared-$level.o" -o "$DEPS_DIR/tests/shared-$level.so"

@@ -1,6 +1,6 @@
-; RUN: llc -mtriple=powerpc-unknown-elf -mcpu=ppe42 -mattr=+soft-float -relocation-model=pic -verify-machineinstrs < %s | FileCheck %s --check-prefixes=COMMON,LARGE --implicit-check-not='@PLT' --implicit-check-not='bcl 20, 31'
-; RUN: sed 's/!"PIC Level", i32 2/!"PIC Level", i32 1/' %s | llc -mtriple=powerpc-unknown-elf -mcpu=ppe42 -mattr=+soft-float -relocation-model=pic -verify-machineinstrs | FileCheck %s --check-prefixes=COMMON,SMALL --implicit-check-not='@PLT' --implicit-check-not='bcl 20, 31'
-; RUN: llc -mtriple=powerpc-unknown-elf -mcpu=ppe42 -mattr=+soft-float -relocation-model=pic -O0 -verify-machineinstrs < %s | FileCheck %s --check-prefix=COMMON --implicit-check-not='@PLT' --implicit-check-not='bcl 20, 31'
+; RUN: llc -mtriple=powerpc-unknown-elf -mcpu=ppe42 -mattr=-hard-float -relocation-model=pic -verify-machineinstrs < %s | FileCheck %s --check-prefixes=COMMON,LARGE --implicit-check-not='@PLT' --implicit-check-not='bcl 20, 31'
+; RUN: sed 's/!"PIC Level", i32 2/!"PIC Level", i32 1/' %s | llc -mtriple=powerpc-unknown-elf -mcpu=ppe42 -mattr=-hard-float -relocation-model=pic -verify-machineinstrs | FileCheck %s --check-prefixes=COMMON,SMALL --implicit-check-not='@PLT' --implicit-check-not='bcl 20, 31'
+; RUN: llc -mtriple=powerpc-unknown-elf -mcpu=ppe42 -mattr=-hard-float -relocation-model=pic -O0 -verify-machineinstrs < %s | FileCheck %s --check-prefix=COMMON --implicit-check-not='@PLT' --implicit-check-not='bcl 20, 31'
 
 @imported_data = external global i32
 @local_data = internal global i32 7
@@ -12,7 +12,7 @@ declare void @llvm.memcpy.p0.p0.i32(ptr noalias nocapture writeonly, ptr noalias
 ; COMMON: bl {{.*}}
 ; COMMON: mflr 30
 ; LARGE: lwz {{[0-9]+}}, .LC{{[0-9]+}}-.LTOC(30)
-; SMALL: lwz {{[0-9]+}}, imported_function@got(30)
+; SMALL: lwz {{[0-9]+}}, imported_function@GOT(30)
 ; COMMON: mtctr
 ; COMMON: bctrl
 ; COMMON: blr
@@ -36,7 +36,7 @@ define void @copy(ptr %dst, ptr %src, i32 %size) {
 ; R2/R13 must not replace the GOT even with an explicitly small-data section.
 ; COMMON-LABEL: address:
 ; LARGE: lwz {{[0-9]+}}, .LC{{[0-9]+}}-.LTOC(30)
-; SMALL: lwz {{[0-9]+}}, small_data@got(30)
+; SMALL: lwz {{[0-9]+}}, small_data@GOT(30)
 ; COMMON: blr
 define ptr @address() {
   ret ptr @small_data
