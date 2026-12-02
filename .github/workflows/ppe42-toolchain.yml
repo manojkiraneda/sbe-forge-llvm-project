@@ -89,7 +89,7 @@ jobs:
         with:
           repository: manojkiraneda/sbe-forge
           # Pin the entry-point API; compiler sources always come from this job.
-          ref: 5ffd836bd030406f0456e84288f30b3a5098a0fd
+          ref: 8f92e55012dd8a230f71240a8047efc4bff06b3b
           path: sbe-forge-integration
           persist-credentials: false
 
@@ -169,6 +169,8 @@ jobs:
         run: ./sbe-forge-integration/scripts/dev.sh --native --phase test-package
 
       - name: Test candidate toolchain against SBE Forge
+        env:
+          SBE_TEST_SHARED_LIBRARY: '1'
         run: ./sbe-forge-integration/scripts/dev.sh --native --phase firmware
 
       - name: Test development container with the candidate toolchain

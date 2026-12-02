@@ -203,7 +203,8 @@ stage() {
     "$PACKAGE_DIR/lib/ppe42/"
   cp -a "$MLGO_MODEL_PATH/." \
     "$PACKAGE_DIR/$MLGO_MODEL_INSTALL_DIR/"
-  cp llvm/docs/PPE42MLGO.rst "$PACKAGE_DIR/share/doc/"
+  cp llvm/docs/PPE42MLGO.rst llvm/docs/PPE42SharedLibraries.rst \
+    "$PACKAGE_DIR/share/doc/"
   cp lldb/utils/ppe42/ppe42_core.py "$PACKAGE_DIR/share/ppe42/"
   cp lldb/utils/ppe42/README.md "$PACKAGE_DIR/share/doc/PPE42LLDB.md"
 
