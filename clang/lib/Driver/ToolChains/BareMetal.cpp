@@ -606,7 +606,15 @@ void baremetal::Linker::ConstructJob(Compilation &C, const JobAction &JA,
   if (!D.SysRoot.empty())
     CmdArgs.push_back(Args.MakeArgString("--sysroot=" + D.SysRoot));
 
-  CmdArgs.push_back("-Bstatic");
+  // PowerPC firmware can provide an eager ELF loader for PIC modules. Do not
+  // silently turn -shared into a static executable or add a reset entry point.
+  const bool IsPPCShared =
+      isPPCBareMetal(TC.getTriple()) && Args.hasArg(options::OPT_shared);
+  if (IsPPCShared)
+    CmdArgs.push_back("-shared");
+  CmdArgs.push_back(IsPPCShared && !Args.hasArg(options::OPT_static)
+                        ? "-Bdynamic"
+                        : "-Bstatic");
 
   if (const char *LDMOption = getLDMOption(TC.getTriple(), Args)) {
     CmdArgs.push_back("-m");
@@ -631,8 +639,8 @@ void baremetal::Linker::ConstructJob(Compilation &C, const JobAction &JA,
     CmdArgs.push_back(Arch == llvm::Triple::aarch64_be ? "-EB" : "-EL");
   }
 
-  bool NeedCRTs =
-      !Args.hasArg(options::OPT_nostdlib, options::OPT_nostartfiles);
+  bool NeedCRTs = !IsPPCShared && !Args.hasArg(options::OPT_nostdlib,
+                                               options::OPT_nostartfiles);
 
   const char *CRTBegin, *CRTEnd;
   if (NeedCRTs) {

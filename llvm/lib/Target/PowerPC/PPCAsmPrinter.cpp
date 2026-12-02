@@ -772,6 +772,8 @@ static MCSymbol *getMCSymbolForTOCPseudoMO(const MachineOperand &MO,
   switch (MO.getType()) {
   case MachineOperand::MO_GlobalAddress:
     return AP.getSymbol(MO.getGlobal());
+  case MachineOperand::MO_ExternalSymbol:
+    return AP.GetExternalSymbolSymbol(MO.getSymbolName());
   case MachineOperand::MO_ConstantPoolIndex:
     return AP.GetCPISymbol(MO.getIndex());
   case MachineOperand::MO_JumpTableIndex:
@@ -801,6 +803,8 @@ getTOCEntryTypeForMO(const MachineOperand &MO) {
 
     return PPCAsmPrinter::TOCType_GlobalInternal;
   }
+  case MachineOperand::MO_ExternalSymbol:
+    return PPCAsmPrinter::TOCType_GlobalExternal;
   case MachineOperand::MO_ConstantPoolIndex:
     return PPCAsmPrinter::TOCType_ConstantPool;
   case MachineOperand::MO_JumpTableIndex:
@@ -981,9 +985,11 @@ void PPCAsmPrinter::emitInstruction(const MachineInstr *MI) {
     // L1$pb:
     MCSymbol *PICBase = MF->getPICBaseSymbol();
 
-    // Emit 'bcl 20,31,.+4' so the link stack is not corrupted.
+    // PPE42 requires BI[0:2] to be zero even for an unconditional bc.
+    // Use bl rather than the usual bcl 20,31 link-stack idiom on this core.
+    // Other cores use bcl so the link stack is not corrupted.
     EmitToStreamer(*OutStreamer,
-                   MCInstBuilder(PPC::BCLalways)
+                   MCInstBuilder(Subtarget->isPPE42() ? PPC::BL : PPC::BCLalways)
                        // FIXME: We would like an efficient form for this, so we
                        // don't have to do a lot of extra uniquing.
                        .addExpr(MCSymbolRefExpr::create(PICBase, OutContext)));
@@ -1001,7 +1007,8 @@ void PPCAsmPrinter::emitInstruction(const MachineInstr *MI) {
     //       addi r30, r30, {.LTOC,_GLOBAL_OFFSET_TABLE} - .L0$pb@l
     // Get the offset from the GOT Base Register to the GOT
     LowerPPCMachineInstrToMCInst(MI, TmpInst, *this);
-    if (Subtarget->isSecurePlt() && isPositionIndependent() ) {
+    if ((Subtarget->isSecurePlt() || Subtarget->isPPE42()) &&
+        isPositionIndependent()) {
       MCRegister PICR = TmpInst.getOperand(0).getReg();
       MCSymbol *BaseSymbol = OutContext.getOrCreateSymbol(
           M->getPICLevel() == PICLevel::SmallPIC ? "_GLOBAL_OFFSET_TABLE_"
@@ -1058,7 +1065,8 @@ void PPCAsmPrinter::emitInstruction(const MachineInstr *MI) {
     TmpInst.setOpcode(PPC::LWZ);
 
     const MachineOperand &MO = MI->getOperand(1);
-    assert((MO.isGlobal() || MO.isCPI() || MO.isJTI() || MO.isBlockAddress()) &&
+    assert((MO.isGlobal() || MO.isSymbol() || MO.isCPI() || MO.isJTI() ||
+            MO.isBlockAddress()) &&
            "Invalid operand for LWZtoc.");
 
     // Map the operand to its corresponding MCSymbol.
@@ -1968,7 +1976,8 @@ void PPCLinuxAsmPrinter::emitFunctionEntryLabel() {
 
   if (!Subtarget->isPPC64()) {
     const PPCFunctionInfo *PPCFI = MF->getInfo<PPCFunctionInfo>();
-    if (PPCFI->usesPICBase() && !Subtarget->isSecurePlt()) {
+    if (PPCFI->usesPICBase() && !Subtarget->isSecurePlt() &&
+        !Subtarget->isPPE42()) {
       MCSymbol *RelocSymbol = PPCFI->getPICOffsetSymbol(*MF);
       MCSymbol *PICBase = MF->getPICBaseSymbol();
       OutStreamer->emitLabel(RelocSymbol);
