@@ -5,6 +5,7 @@
 
 toolchain_test_unit() {
   python -m unittest discover -s utils/ppe42 -p test_build_toolchain.py -v
+  python -m unittest discover -s utils/ppe42 -p test_cache_sources.py -v
   python -m unittest discover -s utils/ppe42 -p test_package_darwin.py -v
 }
 
@@ -98,6 +99,30 @@ EOF
     -o "$DEPS_DIR/tests/smoke.o"
   "$BUILD_DIR/bin/llvm-readobj" --file-headers \
     "$DEPS_DIR/tests/smoke.o" | grep -q 'Machine: EM_PPC'
+}
+
+toolchain_test_shared_library() {
+  "$BUILD_DIR/bin/llvm-lit" -v llvm/test/CodeGen/PowerPC/ppe42-pic.ll \
+    clang/test/Driver/ppc-shared.c
+  mkdir -p "$DEPS_DIR/tests"
+  # Link both PIC models and reject text relocations. Imported functions must
+  # use data relocations, never a generic PPC32 PLT stub with r11/r12.
+  for level in 1 2; do
+    sed "s/!\"PIC Level\", i32 2/!\"PIC Level\", i32 $level/" \
+      llvm/test/CodeGen/PowerPC/ppe42-pic.ll | \
+      "$BUILD_DIR/bin/llc" -mtriple=powerpc-unknown-elf -mcpu=ppe42 \
+        -mattr=-hard-float -relocation-model=pic -filetype=obj \
+        -o "$DEPS_DIR/tests/shared-$level.o"
+    "$BUILD_DIR/bin/ld.lld" -shared -z text \
+      "$DEPS_DIR/tests/shared-$level.o" -o "$DEPS_DIR/tests/shared-$level.so"
+    "$BUILD_DIR/bin/llvm-readobj" --relocations --dynamic-table \
+      "$DEPS_DIR/tests/shared-$level.so" > "$DEPS_DIR/tests/shared-$level.txt"
+    grep -Eq 'R_PPC_(ADDR32|GLOB_DAT)' "$DEPS_DIR/tests/shared-$level.txt"
+    if grep -Eq 'JMP_SLOT|TEXTREL' "$DEPS_DIR/tests/shared-$level.txt"; then
+      echo 'PPE42 shared library unexpectedly needs PLT or text relocations' >&2
+      return 1
+    fi
+  done
 }
 
 toolchain_test_small_data() {
@@ -210,6 +235,8 @@ toolchain_test_compiler() {
   toolchain_test_inliner
   printf '%s\n' 'Test PowerPC small-data relocations'
   toolchain_test_small_data
+  printf '%s\n' 'Test PPE42 PIC shared-library linking'
+  toolchain_test_shared_library
   printf '%s\n' 'Test PPE42 fused compare-and-branch instructions'
   toolchain_test_fused_instructions
   printf '%s\n' 'Test PPE42 byte-reversed memory legalization'

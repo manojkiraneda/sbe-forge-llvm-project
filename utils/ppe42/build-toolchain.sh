@@ -92,7 +92,11 @@ build_deps() {
 }
 
 build() {
-  cmake --build "$BUILD_DIR" --target "${PPE42_BUILD_TARGETS[@]}"
+  cmake --build "$BUILD_DIR" --target "${PPE42_BUILD_TARGETS[@]}" || return $?
+  if [[ -f "$BUILD_DIR/.ppe42-source-index.pending.json" ]]; then
+    mv "$BUILD_DIR/.ppe42-source-index.pending.json" \
+      "$BUILD_DIR/.ppe42-source-index.json"
+  fi
 }
 
 runtime() {
@@ -203,7 +207,8 @@ stage() {
     "$PACKAGE_DIR/lib/ppe42/"
   cp -a "$MLGO_MODEL_PATH/." \
     "$PACKAGE_DIR/$MLGO_MODEL_INSTALL_DIR/"
-  cp llvm/docs/PPE42MLGO.rst "$PACKAGE_DIR/share/doc/"
+  cp llvm/docs/PPE42MLGO.rst llvm/docs/PPE42SharedLibraries.rst \
+    "$PACKAGE_DIR/share/doc/"
   cp lldb/utils/ppe42/ppe42_core.py "$PACKAGE_DIR/share/ppe42/"
   cp lldb/utils/ppe42/README.md "$PACKAGE_DIR/share/doc/PPE42LLDB.md"
 
@@ -263,6 +268,9 @@ verify_host() {
 }
 
 cache_start() {
+  if [[ "${CI:-}" == true ]]; then
+    python3 "$SOURCE_DIR/utils/ppe42/cache_sources.py" "$SOURCE_DIR" "$BUILD_DIR"
+  fi
   ccache --show-config
   ccache --zero-stats
 }

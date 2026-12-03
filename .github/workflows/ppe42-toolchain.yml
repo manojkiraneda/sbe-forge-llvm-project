@@ -12,6 +12,8 @@ on:
       - 'utils/ppe42/toolchain-tests.sh'
       - 'utils/ppe42/toolchain-environment.sh'
       - 'utils/ppe42/test_build_toolchain.py'
+      - 'utils/ppe42/cache_sources.py'
+      - 'utils/ppe42/test_cache_sources.py'
       - 'utils/ppe42/package_darwin.py'
       - 'utils/ppe42/test_package_darwin.py'
       - '.github/workflows/ppe42-toolchain.yml'
@@ -64,7 +66,6 @@ jobs:
         shell: bash
     env:
       ASSET_NAME: sbe-ppe42-toolchain-${{ matrix.host }}
-      SBE_LLVM_SOURCE_DIR: ${{ github.workspace }}
       SBE_LLVM_HOST_COMPILER: ${{ matrix.host_compiler }}
       # Compiler-specific Linux namespaces keep GCC build trees separate.
       # Darwin retains its existing Apple Clang cache.
@@ -89,9 +90,15 @@ jobs:
         with:
           repository: manojkiraneda/sbe-forge
           # Pin the entry-point API; compiler sources always come from this job.
-          ref: 5ffd836bd030406f0456e84288f30b3a5098a0fd
+          ref: 9863e0df70c23db657b85e2fc90e8feb5a5c5455
           path: sbe-forge-integration
           persist-credentials: false
+
+      - name: Select candidate source tree
+        run: |
+          # Use the container's workspace path, not the runner host alias.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          printf 'SBE_LLVM_SOURCE_DIR=%s\n' "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
 
       - uses: actions/setup-python@v5
         if: matrix.container == ''
@@ -147,6 +154,7 @@ jobs:
         run: ./sbe-forge-integration/scripts/dev.sh --native --phase build-deps
 
       - name: Incrementally build required tools
+        id: compiler-build
         run: ./sbe-forge-integration/scripts/dev.sh --native --phase build
 
       - name: Report compiler cache hits and misses
@@ -169,6 +177,8 @@ jobs:
         run: ./sbe-forge-integration/scripts/dev.sh --native --phase test-package
 
       - name: Test candidate toolchain against SBE Forge
+        env:
+          SBE_TEST_SHARED_LIBRARY: '1'
         run: ./sbe-forge-integration/scripts/dev.sh --native --phase firmware
 
       - name: Test development container with the candidate toolchain
@@ -195,7 +205,7 @@ jobs:
           subject-path: ${{ env.ASSET_NAME }}.tar.zst
 
       - name: Save CMake and Ninja build tree
-        if: always() && steps.build-cache.outcome == 'success' && steps.build-cache.outputs.cache-hit != 'true'
+        if: always() && steps.compiler-build.outcome == 'success' && steps.build-cache.outcome == 'success' && steps.build-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: ${{ env.BUILD_DIR }}

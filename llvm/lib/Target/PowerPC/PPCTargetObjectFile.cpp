@@ -34,7 +34,8 @@ Initialize(MCContext &Ctx, const TargetMachine &TM) {
 bool PPC64LinuxTargetObjectFile::isGlobalInSmallSection(
     const GlobalValue *GV, const TargetMachine &TM) const {
   const auto *GVar = dyn_cast<GlobalVariable>(GV);
-  if (!TM.getTargetTriple().isPPC32() || !GVar)
+  // Fixed SDA pointers cannot address independently relocated shared objects.
+  if (!TM.getTargetTriple().isPPC32() || !GVar || TM.isPositionIndependent())
     return false;
   if (GVar->hasSection()) {
     StringRef Section = GVar->getSection();

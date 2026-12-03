@@ -474,7 +474,9 @@ SDNode *PPCDAGToDAGISel::getGlobalBaseReg() {
     if (PPCLowering->getPointerTy(CurDAG->getDataLayout()) == MVT::i32) {
       if (Subtarget->isTargetELF()) {
         GlobalBaseReg = PPC::R30;
-        if (!Subtarget->isSecurePlt() &&
+        // PPE42 computes the GOT locally; the legacy SmallPIC path branches
+        // into a linker-provided blrl entry preceding the GOT.
+        if (!Subtarget->isPPE42() && !Subtarget->isSecurePlt() &&
             M->getPICLevel() == PICLevel::SmallPIC) {
           BuildMI(FirstMBB, MBBI, dl, TII.get(PPC::MoveGOTtoLR));
           BuildMI(FirstMBB, MBBI, dl, TII.get(PPC::MFLR), GlobalBaseReg);

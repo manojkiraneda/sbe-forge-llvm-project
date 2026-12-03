@@ -70,6 +70,22 @@ with open(os.environ['RECORD'], 'a') as f: f.write(json.dumps(sys.argv[1:]) + '\
         self.run_function('configure', 'FEDORA=1; SCALAR_RUNTIME=ON; ')
         self.assertIn('-DCMAKE_POLICY_VERSION_MINIMUM=3.5', self.commands()[0])
 
+    def test_failed_build_does_not_publish_source_index(self):
+        pending = self.build / '.ppe42-source-index.pending.json'
+        pending.write_text('{}')
+        self.stub('cmake', 'raise SystemExit(23)\n')
+        self.run_function('build', expected=23)
+        self.assertTrue(pending.exists())
+        self.assertFalse((self.build / '.ppe42-source-index.json').exists())
+
+    def test_successful_build_publishes_source_index(self):
+        pending = self.build / '.ppe42-source-index.pending.json'
+        pending.write_text('{"source": "content"}')
+        self.run_function('build')
+        self.assertFalse(pending.exists())
+        self.assertEqual((self.build / '.ppe42-source-index.json').read_text(),
+                         '{"source": "content"}')
+
     def test_aot_dependency_order_and_explicit_tools(self):
         self.run_function('build_deps; build')
         deps, tools = self.commands()

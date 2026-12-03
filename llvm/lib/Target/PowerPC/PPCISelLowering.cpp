@@ -6060,6 +6060,23 @@ PPCTargetLowering::LowerCall(TargetLowering::CallLoweringInfo &CLI,
       !isTailCall)
     Callee = LowerGlobalAddress(Callee, DAG);
 
+  // The generic PPC32 PLT and lazy resolver clobber r11/r12, neither of
+  // which exists on PPE42. Resolve imported callees eagerly through the
+  // same GOT entries as function pointers, then use the ordinary indirect
+  // call path. Each callee establishes and preserves its own r30 PIC base.
+  if (Subtarget.isPPE42() && isPositionIndependent() && !isPatchPoint) {
+    if (auto *GA = dyn_cast<GlobalAddressSDNode>(Callee)) {
+      if (!getTargetMachine().shouldAssumeDSOLocal(GA->getGlobal()) ||
+          isa<GlobalIFunc>(GA->getGlobal()))
+        Callee = LowerGlobalAddress(Callee, DAG);
+    } else if (auto *ES = dyn_cast<ExternalSymbolSDNode>(Callee)) {
+      EVT PtrVT = getPointerTy(DAG.getDataLayout());
+      Callee = getTOCEntry(DAG, dl,
+                           DAG.getTargetExternalSymbol(ES->getSymbol(), PtrVT,
+                                                       PPCII::MO_PIC_FLAG));
+    }
+  }
+
   CallFlags CFlags(
       CallConv, isTailCall, isVarArg, isPatchPoint,
       isIndirectCall(Callee, DAG, Subtarget, isPatchPoint),
