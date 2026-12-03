@@ -69,6 +69,7 @@ Validation
 The shared toolchain CI runs small/large PIC code-generation regressions at
 multiple optimization levels, checks bare-metal ``-shared`` driver routing, and
 links both PIC models with ``-z text``, rejecting JMP_SLOT and TEXTREL output.
-SBE Forge adds native loader checks using the cross-linked ELF and an ISA audit
-of the linked module. Firmware execution is a separate simulator/hardware step:
+SBE Forge adds an ISA audit of the linked module. Upload the module separately
+from the firmware, as described in the application README. Execution and runtime
+relocation checks are a separate simulator/hardware step:
 the expected output is ``shared library PASS: 73 79 73``.
