@@ -89,7 +89,7 @@ jobs:
         with:
           repository: manojkiraneda/sbe-forge
           # Pin the entry-point API; compiler sources always come from this job.
-          ref: c138456b50db4760e1165307a4bb9630745d0003
+          ref: 6b4c581e6146e08dbee60771db3a50927b6a3f67
           path: sbe-forge-integration
           persist-credentials: false
 
