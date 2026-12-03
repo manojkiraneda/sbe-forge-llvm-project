@@ -148,3 +148,6 @@
 
 # libclang/Python bindings
 /clang/bindings/python @DeinAlptraum
+
+# Fork-wide reviewers. Keep this last: the last matching rule takes precedence.
+* @manojkiraneda @rajez133
