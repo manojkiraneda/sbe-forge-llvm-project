@@ -157,7 +157,7 @@ def STCXU : PPE42DSForm_1<62, (outs),
 def STSKU : DSForm_1<62, 3, (outs ptr_rc_nor0:$ea_res),
                      (ins gprc:$RST, (memrix $D, $RA):$addr),
                      "stsku $RST, $addr", IIC_LdStSTU, []>,
-             RegConstraint<"$addr.reg = $ea_res">, NoEncode<"$ea_res"> {
+             RegConstraint<"$addr.reg = $ea_res"> {
   let Inst{29} = 0;
   let mayStore = 1;
   let hasSideEffects = 1;

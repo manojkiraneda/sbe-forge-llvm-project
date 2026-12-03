@@ -44,8 +44,7 @@ def STVD : DForm_1<6, (outs), (ins vdrc:$RST, (memri $D, $RA):$dst),
 def LVDU : DForm_1<9, (outs vdrc:$RST, ptr_rc_nor0:$ea_result),
                     (ins (memri $D, $RA):$addr),
                     "lvdu $RST, $addr", IIC_LdStLoadUpd, []>,
-                    RegConstraint<"@earlyclobber $RST, $addr.reg = $ea_result">,
-                    NoEncode<"$ea_result"> {
+                    RegConstraint<"@earlyclobber $RST, $addr.reg = $ea_result"> {
   let DecoderNamespace = "PPE42";
   // RA must differ from both GPRs in DT (ISA 9.4.47).
   let mayLoad = 1;
@@ -56,8 +55,7 @@ def LVDU : DForm_1<9, (outs vdrc:$RST, ptr_rc_nor0:$ea_result),
 def STVDU : DForm_1<22, (outs ptr_rc_nor0:$ea_result),
                      (ins vdrc:$RST, (memri $D, $RA):$addr),
                      "stvdu $RST, $addr", IIC_LdStSTU, []>,
-                     RegConstraint<"$addr.reg = $ea_result">,
-                     NoEncode<"$ea_result"> {
+                     RegConstraint<"$addr.reg = $ea_result"> {
   let DecoderNamespace = "PPE42";
   let mayLoad = 0;
   let mayStore = 1;
@@ -93,8 +91,7 @@ def RLDIMI_VDR : MDForm_1<30, 3, (outs vdrc:$RA),
                           (ins vdrc:$RTi, vdrc:$RS, u6imm:$SH, u6imm:$MBE),
                           "rldimi $RA, $RS, $SH, $MBE", IIC_IntRotateDI,
                           []>,
-                          RegConstraint<"$RTi = $RA">,
-                          NoEncode<"$RTi"> {
+                          RegConstraint<"$RTi = $RA"> {
   let DecoderNamespace = "PPE42";
 }
 
