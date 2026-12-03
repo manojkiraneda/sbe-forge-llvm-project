@@ -12,6 +12,8 @@ on:
       - 'utils/ppe42/toolchain-tests.sh'
       - 'utils/ppe42/toolchain-environment.sh'
       - 'utils/ppe42/test_build_toolchain.py'
+      - 'utils/ppe42/cache_sources.py'
+      - 'utils/ppe42/test_cache_sources.py'
       - 'utils/ppe42/package_darwin.py'
       - 'utils/ppe42/test_package_darwin.py'
       - '.github/workflows/ppe42-toolchain.yml'
@@ -64,7 +66,6 @@ jobs:
         shell: bash
     env:
       ASSET_NAME: sbe-ppe42-toolchain-${{ matrix.host }}
-      SBE_LLVM_SOURCE_DIR: ${{ github.workspace }}
       SBE_LLVM_HOST_COMPILER: ${{ matrix.host_compiler }}
       # Compiler-specific Linux namespaces keep GCC build trees separate.
       # Darwin retains its existing Apple Clang cache.
@@ -92,6 +93,12 @@ jobs:
           ref: 6b4c581e6146e08dbee60771db3a50927b6a3f67
           path: sbe-forge-integration
           persist-credentials: false
+
+      - name: Select candidate source tree
+        run: |
+          # Use the container's workspace path, not the runner host alias.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          printf 'SBE_LLVM_SOURCE_DIR=%s\n' "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
 
       - uses: actions/setup-python@v5
         if: matrix.container == ''
@@ -147,6 +154,7 @@ jobs:
         run: ./sbe-forge-integration/scripts/dev.sh --native --phase build-deps
 
       - name: Incrementally build required tools
+        id: compiler-build
         run: ./sbe-forge-integration/scripts/dev.sh --native --phase build
 
       - name: Report compiler cache hits and misses
@@ -197,7 +205,7 @@ jobs:
           subject-path: ${{ env.ASSET_NAME }}.tar.zst
 
       - name: Save CMake and Ninja build tree
-        if: always() && steps.build-cache.outcome == 'success' && steps.build-cache.outputs.cache-hit != 'true'
+        if: always() && steps.compiler-build.outcome == 'success' && steps.build-cache.outcome == 'success' && steps.build-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: ${{ env.BUILD_DIR }}

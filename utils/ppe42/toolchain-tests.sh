@@ -5,6 +5,7 @@
 
 toolchain_test_unit() {
   python -m unittest discover -s utils/ppe42 -p test_build_toolchain.py -v
+  python -m unittest discover -s utils/ppe42 -p test_cache_sources.py -v
   python -m unittest discover -s utils/ppe42 -p test_package_darwin.py -v
 }
 

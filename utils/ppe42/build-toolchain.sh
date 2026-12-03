@@ -92,7 +92,11 @@ build_deps() {
 }
 
 build() {
-  cmake --build "$BUILD_DIR" --target "${PPE42_BUILD_TARGETS[@]}"
+  cmake --build "$BUILD_DIR" --target "${PPE42_BUILD_TARGETS[@]}" || return $?
+  if [[ -f "$BUILD_DIR/.ppe42-source-index.pending.json" ]]; then
+    mv "$BUILD_DIR/.ppe42-source-index.pending.json" \
+      "$BUILD_DIR/.ppe42-source-index.json"
+  fi
 }
 
 runtime() {
@@ -264,6 +268,9 @@ verify_host() {
 }
 
 cache_start() {
+  if [[ "${CI:-}" == true ]]; then
+    python3 "$SOURCE_DIR/utils/ppe42/cache_sources.py" "$SOURCE_DIR" "$BUILD_DIR"
+  fi
   ccache --show-config
   ccache --zero-stats
 }
