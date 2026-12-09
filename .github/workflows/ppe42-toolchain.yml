@@ -89,7 +89,7 @@ jobs:
         with:
           repository: manojkiraneda/sbe-forge
           # Pin the entry-point API; compiler sources always come from this job.
-          ref: 5ffd836bd030406f0456e84288f30b3a5098a0fd
+          ref: 48cad993f6c67943d7521a7c84c4c8ec34cfd408
           path: sbe-forge-integration
           persist-credentials: false
 
@@ -171,9 +171,13 @@ jobs:
       - name: Test candidate toolchain against SBE Forge
         run: ./sbe-forge-integration/scripts/dev.sh --native --phase firmware
 
-      - name: Test development container with the candidate toolchain
+      - name: Test exported toolchain image
         if: matrix.host == 'linux-x86_64'
-        run: ./sbe-forge-integration/scripts/dev.sh --container --phase check
+        run: |
+          ./sbe-forge-integration/scripts/dev.sh --phase image \
+            --toolchain-image sbe-ppe42:ci
+          docker run --rm sbe-ppe42:ci sh -c \
+            'test "$PPETOOLS" = /opt/ppe42-toolchain && command -v clang && command -v meson && command -v rustc'
 
       - name: Create toolchain package
         run: ./sbe-forge-integration/scripts/dev.sh --native --phase archive
@@ -240,3 +244,92 @@ jobs:
               ./*.tar.zst ./*.tar.zst.sha256 \
               --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
           fi
+
+  publish-toolchain-image:
+    name: Publish toolchain image (${{ matrix.host }})
+    needs: build-package-integration
+    if: startsWith(github.ref, 'refs/tags/ppe42-toolchain-v')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: linux-x86_64
+            runner: ubuntu-24.04
+          - host: linux-aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Check out the common development entry point
+        uses: actions/checkout@v4
+        with:
+          repository: manojkiraneda/sbe-forge
+          ref: 48cad993f6c67943d7521a7c84c4c8ec34cfd408
+          path: sbe-forge-integration
+          persist-credentials: false
+
+      - name: Download tested Linux package
+        uses: actions/download-artifact@v4
+        with:
+          name: sbe-ppe42-toolchain-${{ matrix.host }}-${{ github.sha }}
+          path: image-assets
+
+      - name: Unpack tested toolchain
+        working-directory: image-assets
+        run: |
+          command -v zstd >/dev/null || { sudo apt-get update && sudo apt-get install -y zstd; }
+          sha256sum --check sbe-ppe42-toolchain-${{ matrix.host }}.tar.zst.sha256
+          tar --no-same-owner -I zstd -xf sbe-ppe42-toolchain-${{ matrix.host }}.tar.zst -C "$RUNNER_TEMP"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Export and publish the tested toolchain image
+        env:
+          IMAGE_HOST: ${{ matrix.host }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/sbe-forge-ppe42"
+          tag="$image:$GITHUB_REF_NAME-$IMAGE_HOST"
+          ./sbe-forge-integration/scripts/dev.sh --phase image \
+            --llvm-source "$GITHUB_WORKSPACE" \
+            --install-dir "$RUNNER_TEMP/ppe42-toolchain" \
+            --toolchain-image "$tag" \
+            --cache-from "type=registry,ref=$image:buildcache-$IMAGE_HOST" \
+            --cache-to "type=registry,ref=$image:buildcache-$IMAGE_HOST,mode=max"
+          docker push "$tag"
+
+  publish-toolchain-image-index:
+    name: Publish multi-architecture toolchain image tag
+    needs: publish-toolchain-image
+    if: startsWith(github.ref, 'refs/tags/ppe42-toolchain-v')
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Combine Linux architectures
+        shell: bash
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/sbe-forge-ppe42:$GITHUB_REF_NAME"
+          docker buildx imagetools create --tag "$image" \
+            "$image-linux-x86_64" "$image-linux-aarch64"
